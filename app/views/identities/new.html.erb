@@ -1,0 +1,70 @@
+<% content_for :title, "Inkroom: a whiteboard your whole team draws on" %>
+<% content_for :body_class, "page-welcome" %>
+
+<main class="welcome">
+  <section class="welcome__intro">
+    <div class="brand"><%= brand_mark %> <span>Inkroom</span></div>
+
+    <h1 class="welcome__title">A whiteboard the whole room can draw on.</h1>
+    <p class="welcome__lead">
+      Open a board, send the link, and everyone sketches at the same time.
+      Nothing to install, no accounts. Just pick a name.
+    </p>
+
+    <%= form_with url: identity_path, class: "welcome__form", data: { turbo: false } do |form| %>
+      <%= hidden_field_tag :return_to, @return_to %>
+      <%= form.label :nickname, "What should people call you?", class: "field-label" %>
+      <div class="welcome__row">
+        <%= form.text_field :nickname, value: params[:nickname] || current_nickname, placeholder: "e.g. Maya",
+              maxlength: 32, required: true, autofocus: true, autocomplete: "nickname", class: "input input--lg",
+              aria: { describedby: "nickname-hint" } %>
+        <button class="button button--primary button--lg" type="submit">Continue</button>
+      </div>
+      <% if @error %>
+        <p class="field-error" role="alert"><%= @error %></p>
+      <% else %>
+        <p class="field-hint" id="nickname-hint">Your name shows next to your cursor. You can change it any time.</p>
+      <% end %>
+    <% end %>
+
+    <ul class="welcome__facts">
+      <li><%= icon :users, size: 18 %> Live cursors and strokes as people draw</li>
+      <li><%= icon :pages, size: 18 %> Several pages per board, saved for good</li>
+      <li><%= icon :download, size: 18 %> Export any page as a JPEG</li>
+    </ul>
+  </section>
+
+  <section class="welcome__demo" aria-hidden="true">
+    <div class="demo">
+      <svg class="demo__art" viewBox="0 0 640 560">
+        <g class="demo__sticky" transform="translate(70 70) rotate(-3)">
+          <rect width="190" height="170" rx="4" fill="#FFE58F"/>
+          <text x="20" y="48" class="demo__hand">Launch plan</text>
+          <text x="20" y="88" class="demo__hand demo__hand--sm">1. landing page</text>
+          <text x="20" y="118" class="demo__hand demo__hand--sm">2. beta invites</text>
+          <text x="20" y="148" class="demo__hand demo__hand--sm">3. ship it</text>
+        </g>
+        <g class="demo__sticky demo__sticky--2" transform="translate(390 300) rotate(2.5)">
+          <rect width="170" height="150" rx="4" fill="#BFD9FF"/>
+          <text x="20" y="50" class="demo__hand">Ask users</text>
+          <text x="20" y="88" class="demo__hand demo__hand--sm">what's confusing?</text>
+        </g>
+        <path pathLength="1" class="demo__ink demo__ink--1" d="M290 150 C 360 120, 420 140, 470 210" stroke="#1F2633"/>
+        <path pathLength="1" class="demo__ink demo__ink--1h" d="M452 196 L 472 214 L 476 186" stroke="#1F2633"/>
+        <path pathLength="1" class="demo__ink demo__ink--2" d="M120 330 C 150 290, 260 290, 290 330 S 210 400, 140 380 S 100 340, 120 330" stroke="#E5484D"/>
+        <path pathLength="1" class="demo__ink demo__ink--3" d="M150 440 L 330 440" stroke="#FFC53D" stroke-width="22" stroke-linecap="square" opacity=".55"/>
+        <text x="160" y="447" class="demo__type">Due Friday</text>
+        <rect pathLength="1" class="demo__ink demo__ink--4" x="480" y="70" width="110" height="80" rx="8" stroke="#12A594"/>
+      </svg>
+      <div class="demo__cursor demo__cursor--a" style="--peer:#E5484D">
+        <svg viewBox="0 0 20 20"><path d="M3 2l14 7-6 1.6L8.4 17z"/></svg><span>Maya</span>
+      </div>
+      <div class="demo__cursor demo__cursor--b" style="--peer:#2F5BFF">
+        <svg viewBox="0 0 20 20"><path d="M3 2l14 7-6 1.6L8.4 17z"/></svg><span>Leo</span>
+      </div>
+      <div class="demo__cursor demo__cursor--c" style="--peer:#12A594">
+        <svg viewBox="0 0 20 20"><path d="M3 2l14 7-6 1.6L8.4 17z"/></svg><span>Sam</span>
+      </div>
+    </div>
+  </section>
+</main>

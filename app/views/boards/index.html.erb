@@ -1,0 +1,104 @@
+<% content_for :title, "Boards · Inkroom" %>
+<% content_for :body_class, "page-boards" %>
+<% content_for :head do %>
+  <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% end %>
+<%= turbo_stream_from :boards %>
+
+<div data-controller="dialog">
+  <header class="appbar">
+    <%= link_to root_path, class: "brand", aria: { label: "Inkroom home" } do %>
+      <%= brand_mark %> <span>Inkroom</span>
+    <% end %>
+
+    <%= form_with url: boards_path, method: :get, class: "search", data: { controller: "search", turbo_frame: "_top", turbo_action: "replace" } do |form| %>
+      <%= hidden_field_tag :filter, @filter unless @filter == "all" %>
+      <%= icon :search, size: 18 %>
+      <%= form.search_field :q, value: @query, placeholder: "Search boards", aria: { label: "Search boards" },
+            class: "search__input", data: { action: "input->search#submit" }, autocomplete: "off" %>
+    <% end %>
+
+    <div class="appbar__end">
+      <%= link_to new_identity_path(return_to: request.fullpath), class: "me", title: "Change your name" do %>
+        <span class="avatar" style="--peer:#2F5BFF"><%= current_nickname.first.upcase %></span>
+        <span class="me__name"><%= current_nickname %></span>
+      <% end %>
+      <button class="button button--primary" type="button" data-action="dialog#open">
+        <%= icon :plus, size: 18 %> New board
+      </button>
+    </div>
+  </header>
+
+  <main class="boards">
+    <div class="boards__head">
+      <h1 class="boards__title">Boards</h1>
+      <nav class="tabs" aria-label="Filter boards">
+        <%= board_filter_link "All boards", "all" %>
+        <%= board_filter_link "Created by you", "mine" %>
+        <%= board_filter_link "Joined", "joined" %>
+      </nav>
+    </div>
+
+    <% if @boards.any? %>
+      <ul class="board-grid" id="boards">
+        <% @boards.each do |board| %>
+          <li id="<%= dom_id(board) %>">
+            <%= link_to board, class: "board-card", data: { turbo: false } do %>
+              <div class="board-card__preview">
+                <% if (cover = @cover_pages[board.id]) %>
+                  <%= image_tag board_page_thumbnail_path(board, cover.first, v: cover.last), alt: "", loading: "lazy" %>
+                <% else %>
+                  <span class="board-card__blank">Blank board</span>
+                <% end %>
+                <% if (role = @my_roles[board.id]) %>
+                  <span class="role-chip role-chip--<%= role %>"><%= role_name(role) %></span>
+                <% end %>
+              </div>
+              <div class="board-card__body">
+                <h2 class="board-card__name"><%= board.name %></h2>
+                <p class="board-card__meta">
+                  <span><%= board_byline(board) %></span>
+                  <span><%= pluralize(board.pages_count, "page") %>, edited <time datetime="<%= board.last_activity_at.iso8601 %>"><%= time_ago_in_words(board.last_activity_at) %> ago</time></span>
+                </p>
+              </div>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% elsif @query.present? %>
+      <div class="empty">
+        <h2>Nothing matches “<%= @query %>”.</h2>
+        <p>Check the spelling or <%= link_to "clear the search", boards_path(filter: (@filter unless @filter == "all")) %>.</p>
+      </div>
+    <% else %>
+      <div class="empty">
+        <svg class="empty__art" viewBox="0 0 220 120" aria-hidden="true">
+          <rect x="20" y="14" width="180" height="92" rx="10" fill="#fff" stroke="#D5DAE1"/>
+          <path d="M48 76c14-26 26-34 36-34s4 22 16 22 14-16 26-24" fill="none" stroke="#2F5BFF" stroke-width="4" stroke-linecap="round"/>
+          <rect x="140" y="34" width="40" height="38" rx="3" fill="#FFE58F" transform="rotate(4 160 53)"/>
+        </svg>
+        <h2><%= @filter == "joined" ? "You haven't joined anyone's board yet." : "No boards here yet." %></h2>
+        <p>Start a board and send the link to whoever you're working with.</p>
+        <button class="button button--primary" type="button" data-action="dialog#open"><%= icon :plus, size: 18 %> New board</button>
+      </div>
+    <% end %>
+  </main>
+
+  <dialog class="modal" data-dialog-target="dialog" data-action="click->dialog#backdrop" aria-labelledby="new-board-title">
+    <%= form_with model: Board.new, url: boards_path, class: "modal__body", data: { turbo: false } do |form| %>
+      <div class="modal__head">
+        <h2 id="new-board-title">New board</h2>
+        <button class="icon-button" type="button" data-action="dialog#close" aria-label="Close"><%= icon :close %></button>
+      </div>
+      <%= form.label :name, "Name", class: "field-label" %>
+      <%= form.text_field :name, value: "", placeholder: "Untitled board", maxlength: 80, class: "input", data: { dialog_target: "autofocus" } %>
+      <%= form.label :link_role, "People with the link", class: "field-label" %>
+      <%= form.select :link_role, BoardsHelper::LINK_ROLE_OPTIONS, { selected: "editor" }, class: "input select" %>
+      <p class="field-hint">You can change this and each person's access later.</p>
+      <div class="modal__actions">
+        <button class="button" type="button" data-action="dialog#close">Cancel</button>
+        <button class="button button--primary" type="submit">Create board</button>
+      </div>
+    <% end %>
+  </dialog>
+</div>

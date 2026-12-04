@@ -1,0 +1,202 @@
+<% content_for :title, "#{@board.name} · Inkroom" %>
+<% content_for :body_class, "page-board" %>
+<% content_for :head do %>
+  <meta name="turbo-visit-control" content="reload">
+<% end %>
+
+<%= tag.div class: "board", data: {
+      controller: "board",
+      board_board_id_value: @board.id,
+      board_board_name_value: @board.name,
+      board_link_role_value: @board.link_role,
+      board_pages_value: @pages.to_json,
+      board_members_value: @members.to_json,
+      board_me_value: @membership.as_payload.to_json
+    } do %>
+
+  <div class="board__stage" data-board-target="stage">
+    <canvas class="board__canvas" data-board-target="canvas" aria-label="Drawing area"></canvas>
+    <div class="board__cursors" data-board-target="cursors"></div>
+    <textarea class="board__editor" data-board-target="editor" hidden spellcheck="false" aria-label="Text"></textarea>
+  </div>
+
+  <header class="topbar">
+    <div class="panel topbar__start">
+      <%= link_to root_path, class: "icon-button", title: "All boards", aria: { label: "All boards" } do %>
+        <%= brand_mark size: 26 %>
+      <% end %>
+      <div class="topbar__title">
+        <input class="topbar__name" data-board-target="boardName" value="<%= @board.name %>" maxlength="80"
+               aria-label="Board name" data-action="change->board#rename keydown->board#nameKey">
+        <span class="topbar__page" data-board-target="pageLabel"></span>
+      </div>
+      <span class="role-chip role-chip--viewer" data-board-target="roleBadge" hidden>View only</span>
+    </div>
+
+    <div class="panel topbar__end">
+      <div class="avatars" data-board-target="avatars" role="group"></div>
+      <span class="status" data-board-target="status" hidden>Reconnecting…</span>
+      <button class="button button--primary button--sm" type="button" data-action="board#openShare">
+        <%= icon :share, size: 18 %> Share
+      </button>
+      <details class="menu" data-controller="menu" data-action="click@window->menu#outside keydown.esc@window->menu#close">
+        <summary class="icon-button" aria-label="Board menu" title="Board menu"><%= icon :more %></summary>
+        <div class="menu__list" role="menu">
+          <button type="button" role="menuitem" data-action="board#exportPage menu#close"><%= icon :download, size: 18 %> Export page as JPEG</button>
+          <button type="button" role="menuitem" data-action="board#exportAllPages menu#close"><%= icon :pages, size: 18 %> Export all pages</button>
+          <button type="button" role="menuitem" class="requires-draw" data-action="board#clearPage menu#close"><%= icon :sweep, size: 18 %> Clear this page</button>
+          <button type="button" role="menuitem" data-action="board#openHelp menu#close"><%= icon :keyboard, size: 18 %> Keyboard shortcuts</button>
+          <% if @membership.owner? %>
+            <hr>
+            <%= button_to board_path(@board), method: :delete, role: "menuitem", class: "menu__danger",
+                  form: { data: { turbo: false, action: "submit->menu#confirm", confirm: "Delete “#{@board.name}” with all its pages? This can't be undone." } } do %>
+              <%= icon :trash, size: 18 %> Delete board
+            <% end %>
+          <% end %>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <nav class="panel toolbar" aria-label="Tools">
+    <% [
+         [ :select, "Select and move", "V" ], [ :hand, "Pan", "H" ], nil,
+         [ :stroke, "Pen", "P" ], [ :highlighter, "Highlighter", "M" ], [ :eraser, "Eraser", "E" ], nil,
+         [ :line, "Line", "L" ], [ :arrow, "Arrow", "A" ], [ :rect, "Rectangle", "R" ], [ :ellipse, "Ellipse", "O" ], nil,
+         [ :text, "Text", "T" ], [ :sticky, "Sticky note", "S" ]
+       ].each do |tool, label, key| %>
+      <% if tool.nil? %>
+        <span class="toolbar__sep requires-draw" role="separator"></span>
+      <% else %>
+        <button type="button" class="tool <%= "requires-draw" unless %i[select hand].include?(tool) %>"
+                data-tool="<%= tool %>" data-board-target="toolButton" data-action="board#pickTool"
+                aria-pressed="false" title="<%= label %> (<%= key %>)" aria-label="<%= label %>">
+          <%= icon tool %>
+        </button>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <div class="panel props requires-draw" data-board-target="strokeOptions" hidden>
+    <div class="props__group" role="group" aria-label="Color">
+      <% %w[#1F2633 #E5484D #F76B15 #FFC53D #30A46C #12A594 #2F5BFF #8E4EC6].each_with_index do |color, i| %>
+        <button type="button" class="swatch" style="--swatch: <%= color %>" data-color="<%= color %>"
+                data-board-target="colorButton" data-action="board#pickColor" aria-pressed="<%= i.zero? %>" aria-label="Color <%= color %>"></button>
+      <% end %>
+      <label class="swatch swatch--custom" title="Custom color">
+        <input type="color" value="#1F2633" data-action="input->board#pickCustomColor" aria-label="Custom color">
+      </label>
+    </div>
+    <span class="props__sep"></span>
+    <div class="props__group" role="group" aria-label="Thickness">
+      <% [ [ 2, "Thin" ], [ 4, "Medium" ], [ 8, "Thick" ] ].each do |size, label| %>
+        <button type="button" class="size" data-size="<%= size %>" data-board-target="sizeButton" data-action="board#pickSize"
+                aria-pressed="<%= size == 4 %>" aria-label="<%= label %>" title="<%= label %>">
+          <span style="--dot: <%= size + 2 %>px"></span>
+        </button>
+      <% end %>
+      <button type="button" class="size size--fill" data-board-target="fillButton" data-action="board#toggleFill"
+              aria-pressed="false" title="Fill shape" aria-label="Fill shape" hidden><%= icon :fill, size: 18 %></button>
+    </div>
+  </div>
+
+  <div class="panel props requires-draw" data-board-target="stickyOptions" hidden>
+    <div class="props__group" role="group" aria-label="Note color">
+      <% %w[#FFE58F #FFC2C2 #B8F0D4 #BFD9FF #E2CCFF #FFFFFF].each_with_index do |color, i| %>
+        <button type="button" class="swatch swatch--note" style="--swatch: <%= color %>" data-color="<%= color %>"
+                data-board-target="stickyColorButton" data-action="board#pickStickyColor" aria-pressed="<%= i.zero? %>" aria-label="Note color <%= color %>"></button>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="panel zoombar">
+    <div class="requires-draw zoombar__group">
+      <button type="button" class="icon-button" data-board-target="undoButton" data-action="board#undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><%= icon :undo %></button>
+      <button type="button" class="icon-button" data-board-target="redoButton" data-action="board#redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><%= icon :redo %></button>
+      <span class="toolbar__sep toolbar__sep--v"></span>
+    </div>
+    <button type="button" class="icon-button" data-action="board#zoomOut" title="Zoom out" aria-label="Zoom out"><%= icon :minus %></button>
+    <button type="button" class="zoombar__value" data-board-target="zoomLabel" data-action="board#resetZoom" title="Reset to 100%">100%</button>
+    <button type="button" class="icon-button" data-action="board#zoomIn" title="Zoom in" aria-label="Zoom in"><%= icon :plus %></button>
+    <button type="button" class="icon-button" data-action="board#zoomToFit" title="Fit to content (Shift+1)" aria-label="Fit to content"><%= icon :fit %></button>
+  </div>
+
+  <aside class="panel pages" aria-label="Pages">
+    <div class="pages__head">
+      <button type="button" class="pages__toggle" data-action="board#togglePages" aria-label="Show or hide pages">
+        <%= icon :pages, size: 18 %> <span>Pages</span>
+      </button>
+      <button type="button" class="icon-button manage-pages-only" data-action="board#addPage" title="Add page" aria-label="Add page"><%= icon :plus, size: 18 %></button>
+    </div>
+    <ol class="pages__list" data-board-target="pageList"></ol>
+    <button type="button" class="pages__add manage-pages-only" data-action="board#addPage"><%= icon :plus, size: 18 %> Add page</button>
+  </aside>
+
+  <template data-board-target="pageTemplate">
+    <li class="page-thumb">
+      <button type="button" class="page-thumb__open" data-action="board#goToPage">
+        <img alt="" draggable="false">
+        <span class="page-thumb__number" data-number></span>
+        <span class="page-thumb__peers" data-peers></span>
+      </button>
+      <button type="button" class="page-thumb__delete manage-pages-only" data-action="board#deletePage" title="Delete page" aria-label="Delete page"><%= icon :trash, size: 16 %></button>
+    </li>
+  </template>
+
+  <dialog class="modal modal--share" data-board-target="shareDialog" data-action="click->board#backdropClose" aria-labelledby="share-title">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="share-title">Share this board</h2>
+        <button class="icon-button" type="button" data-action="board#closeDialog" aria-label="Close"><%= icon :close %></button>
+      </div>
+      <div class="share-link">
+        <input class="input" readonly value="<%= board_url(@board) %>" aria-label="Board link" onclick="this.select()">
+        <button type="button" class="button button--primary" data-action="board#copyLink"><%= icon :copy, size: 18 %> Copy link</button>
+      </div>
+      <label class="field-label" for="link-role">People who open the link</label>
+      <select id="link-role" class="input select" data-board-target="linkRole" data-action="change->board#changeLinkRole">
+        <%= options_for_select BoardsHelper::LINK_ROLE_OPTIONS, @board.link_role %>
+      </select>
+      <h3 class="share__people">People on this board</h3>
+      <ul class="members" data-board-target="memberList"></ul>
+      <p class="field-hint owner-hidden">Only the owner can change access.</p>
+    </div>
+  </dialog>
+
+  <template data-board-target="memberTemplate">
+    <li class="member">
+      <span data-avatar></span>
+      <span class="member__name"><span data-name></span><span class="member__online" data-online title="Here now">here now</span></span>
+      <span class="member__role" data-role-label></span>
+      <select class="input select select--sm" data-action="change->board#changeMemberRole" aria-label="Access">
+        <% BoardsHelper::LINK_ROLE_OPTIONS.each do |label, value| %>
+          <option value="<%= value %>"><%= label %></option>
+        <% end %>
+      </select>
+    </li>
+  </template>
+
+  <dialog class="modal" data-board-target="helpDialog" data-action="click->board#backdropClose" aria-labelledby="help-title">
+    <div class="modal__body">
+      <div class="modal__head">
+        <h2 id="help-title">Keyboard shortcuts</h2>
+        <button class="icon-button" type="button" data-action="board#closeDialog" aria-label="Close"><%= icon :close %></button>
+      </div>
+      <dl class="shortcuts">
+        <% [
+             [ "Select, pan", "V  H" ], [ "Pen, highlighter, eraser", "P  M  E" ],
+             [ "Line, arrow, rectangle, ellipse", "L  A  R  O" ], [ "Text, sticky note", "T  S" ],
+             [ "Pan while drawing", "Hold Space" ], [ "Zoom", "Ctrl + scroll" ],
+             [ "Straight lines, squares, circles", "Hold Shift" ], [ "Undo, redo", "Ctrl Z  Ctrl Shift Z" ],
+             [ "Delete selection", "Delete" ], [ "Select everything", "Ctrl A" ],
+             [ "Fit to content", "Shift 1" ], [ "Previous, next page", "PgUp  PgDn" ],
+             [ "Edit text or note", "Double-click" ], [ "Finish editing", "Esc or Ctrl Enter" ]
+           ].each do |what, keys| %>
+          <div><dt><%= what %></dt><dd><% keys.split("  ").each do |k| %><kbd><%= k %></kbd><% end %></dd></div>
+        <% end %>
+      </dl>
+    </div>
+  </dialog>
+
+  <div class="toasts" data-board-target="toasts" aria-live="polite"></div>
+<% end %>
