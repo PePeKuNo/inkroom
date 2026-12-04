@@ -5,7 +5,6 @@ A shared whiteboard for small teams. Open a board, send the link, and everyone d
 Itransition Task #6 (Ruby).
 
 **Live:** [ЗАПОЛНИТЬ: Render URL]
-**Demo video:** [ЗАПОЛНИТЬ: link]
 
 ## Features
 
@@ -55,16 +54,6 @@ bin/rails test             # models, controllers, permissions, the channel
 bundle exec rubocop
 bin/brakeman
 ```
-
-End to end, with two browsers drawing on one board. It checks 20 things along the way and records the demo video:
-
-```bash
-cd script/demo && npm install
-node record.mjs                                  # against localhost:3000
-node record.mjs https://<your-app>.onrender.com  # against the deployed app
-```
-
-The video goes to `tmp/demo/inkroom-demo.mp4`. It needs ffmpeg and a Chromium from Playwright (`npx playwright install chromium`).
 
 ## Deploy (Render)
 
