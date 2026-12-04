@@ -1,0 +1,27 @@
+# Render Blueprint: one Docker web service and a free Postgres.
+# Dashboard → New → Blueprint → pick this repo. First boot runs db:prepare (bin/docker-entrypoint).
+services:
+  - type: web
+    name: inkroom
+    runtime: docker
+    plan: free
+    healthCheckPath: /up
+    # Puma serves HTTP and WebSockets itself on Render's $PORT; Thruster is not needed behind Render's proxy.
+    dockerCommand: ./bin/rails server
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: inkroom-db
+          property: connectionString
+      - key: SECRET_KEY_BASE
+        generateValue: true
+      - key: WEB_CONCURRENCY
+        value: "0"
+      - key: RAILS_MAX_THREADS
+        value: "5"
+
+databases:
+  - name: inkroom-db
+    plan: free
+    databaseName: inkroom
+    user: inkroom
