@@ -1,0 +1,14 @@
+# Solid Cable keeps messages in the app's own Postgres, so several Puma processes
+# (or a restart) never lose a broadcast and no Redis is needed.
+development:
+  adapter: solid_cable
+  polling_interval: 0.05.seconds
+  message_retention: 5.minutes
+
+test:
+  adapter: test
+
+production:
+  adapter: solid_cable
+  polling_interval: 0.05.seconds
+  message_retention: 5.minutes
