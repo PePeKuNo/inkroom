@@ -7,8 +7,8 @@ services:
     runtime: docker
     plan: free
     healthCheckPath: /up
-    # Puma serves HTTP and WebSockets itself on Render's $PORT; Thruster is not needed behind Render's proxy.
-    dockerCommand: ./bin/rails server
+    # Puma serves HTTP and WebSockets itself on Render's $PORT. The entrypoint runs db:prepare first.
+    dockerCommand: ./bin/docker-entrypoint ./bin/rails server
     envVars:
       - key: DATABASE_URL
         sync: false
