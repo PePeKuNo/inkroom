@@ -4,7 +4,7 @@ A shared whiteboard for small teams. Open a board, send the link, and everyone d
 
 Itransition Task #6 (Ruby).
 
-**Live:** [ЗАПОЛНИТЬ: Render URL]
+**Live:** https://inkroom-eu.onrender.com
 
 ## Features
 
