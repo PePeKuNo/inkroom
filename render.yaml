@@ -3,8 +3,9 @@
 # First boot runs db:prepare (bin/docker-entrypoint).
 services:
   - type: web
-    name: inkroom
+    name: inkroom-eu
     runtime: docker
+    region: frankfurt # next to the Neon database (eu-central-1)
     plan: free
     healthCheckPath: /up
     # Puma serves HTTP and WebSockets itself on Render's $PORT. The entrypoint runs db:prepare first.
